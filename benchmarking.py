@@ -241,6 +241,32 @@ def validate_arguments(args):
     return True
 
 
+def test_server_connection(base_url: str) -> bool:
+    """
+    Test if the vLLM server is reachable.
+
+    Args:
+        base_url (str): Base URL of the vLLM server.
+
+    Returns:
+        bool: True if server is reachable, False otherwise.
+    """
+    import requests
+    try:
+        # Try to reach the health endpoint
+        health_url = base_url.replace('/v1', '/health')
+        response = requests.get(health_url, timeout=5)
+        return response.status_code == 200
+    except:
+        # Try models endpoint as fallback
+        try:
+            models_url = f"{base_url}/models"
+            response = requests.get(models_url, timeout=5)
+            return response.status_code == 200
+        except:
+            return False
+
+
 def main():
     """Main function to orchestrate the benchmarking process."""
     # Show help if no arguments provided
@@ -258,14 +284,25 @@ Examples:
         )
         parser.print_help()
         return
-    
+
     # Parse command line arguments
     args = parse_arguments()
-    
+
     # Validate arguments
     if not validate_arguments(args):
         return
-    
+
+    # Test server connection
+    print(f"Testing connection to vLLM server at {args.base_url}...")
+    if not test_server_connection(args.base_url):
+        print(f"❌ Cannot connect to vLLM server at {args.base_url}")
+        print("   Please ensure:")
+        print("   1. vLLM server is running")
+        print("   2. Server is accessible at the specified URL")
+        print("   3. No firewall is blocking the connection")
+        return
+    print("✅ Server connection successful\n")
+
     # --- Client and Parameters ---
     client = openai.OpenAI(
         base_url=args.base_url,
@@ -285,8 +322,12 @@ Examples:
 
     # --- Warm-up Run ---
     print("Performing a warm-up run to prepare the server...")
-    run_benchmark(MODEL_NAME, PROMPT, MAX_TOKENS, 1, client)
-    print("Warm-up complete. Starting the main benchmark.\n")
+    try:
+        run_benchmark(MODEL_NAME, PROMPT, MAX_TOKENS, 1, client)
+        print("Warm-up complete. Starting the main benchmark.\n")
+    except Exception as e:
+        print(f"❌ Warm-up failed: {e}")
+        print("⚠️  Continuing with main benchmark anyway...\n")
 
     # --- Run the benchmark and calculate statistics ---
     ttfts, generation_times, tokens_per_seconds, gpu_utilizations, total_gpu_memory_usages = run_benchmark(
