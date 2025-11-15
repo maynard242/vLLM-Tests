@@ -205,3 +205,11 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# vLLM-Tests specific
+*.csv
+/tmp/vllm_server.pid
+/tmp/vllm_server.log
+vllm_benchmark_results.csv
+*.log
+.DS_Store
